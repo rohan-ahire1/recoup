@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { logReplyAction } from '@/app/actions';
+import { KeepForm, SaveProblem } from './KeepForm';
 import { SubmitButton } from './SubmitButton';
 import { FIELD, PremiumBadge } from './ui';
 
@@ -18,7 +19,7 @@ export function ReplyForm({ customerId, firstName, aiEnabled, defaultChannel }: 
   const [kind, setKind] = useState<string>(aiEnabled ? 'auto' : 'promise');
   const defaultDate = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
   return (
-    <form action={logReplyAction} className="flex flex-col gap-4">
+    <KeepForm action={logReplyAction} className="flex flex-col gap-4">
       <input type="hidden" name="customerId" value={customerId} />
       <label className="text-sm font-semibold">
         What did {firstName} say?
@@ -69,9 +70,10 @@ export function ReplyForm({ customerId, firstName, aiEnabled, defaultChannel }: 
           <input type="date" name="promiseDate" defaultValue={defaultDate} required className="num mt-1.5 block h-11 rounded-control bg-paper px-3 font-normal ring-1 ring-field ring-inset focus:ring-teal" />
         </label>
       )}
+      <SaveProblem />
       <SubmitButton variant="primary" pendingLabel="Saving…">
         Save reply
       </SubmitButton>
-    </form>
+    </KeepForm>
   );
 }

@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { deleteTemplateAction, duplicateTemplateAction, updateTemplateAction } from '@/app/actions';
 import { Icon } from '@/app/components/icons';
+import { KeepForm, SaveProblem } from '@/app/components/KeepForm';
 import { SubmitButton } from '@/app/components/SubmitButton';
 import { Chip, FIELD, Panel } from '@/app/components/ui';
 import { requireBusiness } from '@/lib/auth';
@@ -69,7 +70,7 @@ export default async function TemplatePage({ params, searchParams }: { params: P
           </div>
         </>
       ) : (
-        <form action={updateTemplateAction} className="flex flex-col gap-5">
+        <KeepForm action={updateTemplateAction} className="flex flex-col gap-5">
           <input type="hidden" name="id" value={set.id} />
           <Panel className="flex flex-col gap-3 p-6 text-sm font-semibold">
             <div className="flex items-center justify-between">
@@ -96,10 +97,11 @@ export default async function TemplatePage({ params, searchParams }: { params: P
               </label>
             </Panel>
           ))}
-          <div className="sticky bottom-4 flex flex-wrap justify-between gap-2 rounded-panel bg-paper/95 p-3 ring-1 ring-edge ring-inset shadow-[var(--shadow-lift)] backdrop-blur">
+          <div className="sticky bottom-4 flex flex-wrap items-center gap-3 rounded-panel bg-paper/95 p-3 ring-1 ring-edge ring-inset shadow-[var(--shadow-lift)] backdrop-blur">
             <SubmitButton variant="primary" pendingLabel="Saving…">Save template</SubmitButton>
+            <SaveProblem />
           </div>
-        </form>
+        </KeepForm>
       )}
       {!set.builtin && (
         <form action={deleteTemplateAction} className="mt-4">
