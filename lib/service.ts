@@ -10,6 +10,7 @@ import type { SendResult } from './providers';
 import { resendConfigured } from './providers/email';
 import {
   builtinSet,
+  casesWithDraft,
   findCustomer,
   getCase,
   getCustomer,
@@ -437,6 +438,7 @@ export async function runDueActions(now = getNow()): Promise<RunResult> {
   const settings = getSettings();
   const result: RunResult = { checked: 0, prepared: 0, sent: 0, failed: 0 };
   openCases(now);
+  const waiting = casesWithDraft();
 
   for (const c of listOpenCases()) {
     result.checked++;
@@ -462,7 +464,7 @@ export async function runDueActions(now = getNow()): Promise<RunResult> {
       startedAt: c.startedAt,
       currentStep: c.currentStep,
       lastSentAt: c.lastSentAt,
-      pendingReady: Boolean(readyMessageForCase(c.id)),
+      pendingReady: waiting.has(c.id),
       customer,
       sentKeys: sentKeys(c.id),
       installments: listInstallments(c.id),
