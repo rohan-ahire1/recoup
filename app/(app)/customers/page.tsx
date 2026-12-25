@@ -3,17 +3,19 @@ import { deleteViewAction, saveViewAction } from '@/app/actions';
 import { AutoSubmitForm } from '@/app/components/AutoSubmit';
 import { FilterBar } from '@/app/components/FilterBar';
 import { Icon } from '@/app/components/icons';
+import { Pager } from '@/app/components/Pager';
 import { SubmitButton } from '@/app/components/SubmitButton';
 import { Avatar, ButtonLink, Chip, Empty, FIELD, ListToolbar, PageTitle, Panel, ReliabilityDot, StatePill } from '@/app/components/ui';
 import { requireBusiness } from '@/lib/auth';
 import { formatDateTime, money, plural, relativeTime } from '@/lib/format';
+import { filterQuery, paginate } from '@/lib/paging';
 import { allCustomerSummaries, ageBucket, AGE_BUCKETS, type CustomerSummary } from '@/lib/service';
 import { getNow, getSettings } from '@/lib/settings';
 import { enterBusiness } from '@/lib/tenant';
 
 export const dynamic = 'force-dynamic';
 
-type Query = { q?: string; state?: string; type?: string; pattern?: string; min?: string; max?: string; age?: string; tag?: string; sort?: string };
+type Query = { q?: string; state?: string; type?: string; pattern?: string; min?: string; max?: string; age?: string; tag?: string; sort?: string; page?: string };
 
 const STATE_OPTIONS = [
   ['', 'Any status'],
@@ -69,7 +71,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   const all = allCustomerSummaries(now);
   const rows = applyFilters(all, q);
   const tags = [...new Set(all.flatMap((s) => s.customer.tags))].sort();
-  const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+  const page = paginate(rows, q.page);
+  const query = filterQuery(q);
   const filtered = Boolean(query && query !== 'sort=owed');
   const owed = rows.reduce((s, r) => s + r.owedCents, 0);
 
@@ -107,7 +110,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       )}
 
       <AutoSubmitForm method="get" className="mb-5">
-        <FilterBar active={Object.entries(q).filter(([k, v]) => v && k !== 'q' && k !== 'sort').length} search={
+        <FilterBar active={Object.entries(q).filter(([k, v]) => v && k !== 'q' && k !== 'sort' && k !== 'page').length} search={
           <label className="relative min-w-0 flex-1 md:max-w-72">
           <span className="sr-only">Search customers</span>
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
@@ -197,9 +200,10 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           {all.length ? 'Try loosening a filter.' : 'Import a spreadsheet of invoices to get started.'}
         </Empty>
       ) : (
+        <>
         <Panel className="overflow-clip md:rounded-t-none">
           <ul className="divide-y divide-linen">
-            {rows.map((s) => (
+            {page.rows.map((s) => (
               <li key={s.customer.id}>
                 <Link href={`/customers/${s.customer.id}`} className="ease grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 hover:bg-linen/40 md:grid-cols-[2.75rem_minmax(0,2fr)_minmax(0,1.1fr)_7.5rem_minmax(0,1.3fr)] md:px-6">
                   <Avatar name={s.customer.name} type={s.customer.type} size={44} />
@@ -244,6 +248,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
             ))}
           </ul>
         </Panel>
+        <Pager page={page} path="/customers" query={query} />
+        </>
       )}
     </>
   );
