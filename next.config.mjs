@@ -32,6 +32,9 @@ const securityHeaders = [
 
 const nextConfig = {
   poweredByHeader: false,
+  // Caddy compresses instead (`encode` in deploy/Caddyfile.recoup). Next flushes gzip after every small piece
+  // of a page it streams, which made long lists about six times heavier than they need to be.
+  compress: false,
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

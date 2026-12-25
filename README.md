@@ -112,7 +112,7 @@ Without email keys, sign-in links are printed to the server log.
 - `recoup.service` runs the app on 127.0.0.1:8793 with keys from `~/.config/recoup/server.env`.
 - `recoup-cron.timer` calls the scheduler every 15 minutes.
 - `recoup-backup.timer` takes a nightly `VACUUM INTO` copy of every database, checks it, and keeps 14 days.
-- `Caddyfile.recoup` closes `/api/cron` to the outside and only exposes the Resend webhook.
+- `Caddyfile.recoup` closes `/api/cron` to the outside and only exposes the Resend webhook. It also compresses every response; the app leaves that to it.
 
 `scripts/deploy.sh` pulls `main`, installs, builds, restarts, checks `/api/health`, and rolls back to the previous commit if the new one isn't healthy.
 
