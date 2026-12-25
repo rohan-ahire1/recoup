@@ -1034,10 +1034,11 @@ export function breakdowns(now = getNow()) {
   const recoveredByCase = new Map(
     all<{ caseId: number; s: number }>('SELECT case_id AS caseId, SUM(amount_cents) AS s FROM payments WHERE case_id IS NOT NULL GROUP BY case_id').map((r) => [r.caseId, r.s]),
   );
+  // SQLite takes `tone` from the row MAX(id) picks, so this is each case's last sent tone in a single pass.
   const toneByCase = new Map(
     all<{ caseId: number; tone: string }>(
-      `SELECT case_id AS caseId, tone FROM messages m1 WHERE status = 'sent' AND tone IS NOT NULL
-       AND id = (SELECT MAX(id) FROM messages m2 WHERE m2.case_id = m1.case_id AND m2.status = 'sent' AND m2.tone IS NOT NULL)`,
+      `SELECT case_id AS caseId, tone, MAX(id) FROM messages
+       WHERE status = 'sent' AND tone IS NOT NULL AND case_id IS NOT NULL GROUP BY case_id`,
     ).map((r) => [r.caseId, r.tone]),
   );
   const byCustomer = new Map(summaries.map((s) => [s.customer.id, s]));
