@@ -2,36 +2,30 @@
 
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import type { PreviewLine } from '@/lib/import-upload';
 import { Icon } from './icons';
 import { buttonClass } from './ui';
-
-interface PreviewRow {
-  line: number;
-  raw: Record<string, string>;
-  invoice: {
-    customerName: string;
-    customerType: 'business' | 'individual' | null;
-    invoiceNumber: string;
-    description: string | null;
-    amountCents: number;
-    dueDate: string;
-    paid: boolean;
-    paidDate: string | null;
-  } | null;
-  errors: string[];
-  warnings: string[];
-  duplicate: boolean;
-  existingCustomer: boolean;
-}
 
 interface Preview {
   missingColumns: string[];
   hasHistory: boolean;
-  rows: PreviewRow[];
+  rows: PreviewLine[];
   summary: { total: number; ready: number; duplicates: number; errors: number; customers: number; paidCount: number; overdueCount: number; overdueCents: number };
 }
 
-const money = (cents: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const money = (cents: number) => usd.format(cents / 100);
+
+/** Sends the file squeezed where the browser can, since a big spreadsheet takes a while on a slow connection. */
+async function upload(csv: string, dryRun: boolean): Promise<Response> {
+  const headers: Record<string, string> = { 'Content-Type': 'text/csv' };
+  let body: BodyInit = csv;
+  if (typeof CompressionStream !== 'undefined') {
+    body = await new Response(new Blob([csv]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    headers['Content-Encoding'] = 'gzip';
+  }
+  return fetch(`/api/import${dryRun ? '?dryRun=1' : ''}`, { method: 'POST', headers, body });
+}
 
 export function ImportForm() {
   const router = useRouter();
@@ -50,7 +44,7 @@ export function ImportForm() {
     setFileName(name);
     setBusy(true);
     try {
-      const res = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv: text, dryRun: true }) });
+      const res = await upload(text, true);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Could not read that file');
       setPreview(data);
@@ -66,7 +60,7 @@ export function ImportForm() {
     setBusy(true);
     setError('');
     try {
-      const res = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ csv }) });
+      const res = await upload(csv, false);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Import failed');
       router.push('/customers');
@@ -204,7 +198,7 @@ export function ImportForm() {
                   <tr key={r.line} className={!r.invoice ? 'bg-rust-soft/50' : r.duplicate ? 'opacity-55' : ''}>
                     <td className="num px-6 py-2.5 text-faint">{r.line}</td>
                     <td className="px-3 py-2.5">
-                      {r.invoice?.customerName ?? Object.values(r.raw)[0]}
+                      {r.customer}
                       {r.invoice && <span className="block text-xs text-faint">{r.existingCustomer ? 'Existing customer' : r.invoice.customerType === 'business' ? 'Business' : 'Individual'}</span>}
                     </td>
                     <td className="px-3 py-2.5">
