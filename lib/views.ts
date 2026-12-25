@@ -4,7 +4,7 @@ import { getSettings } from './settings';
 import { daysBetween, localDate } from './time';
 import type { Customer, Invoice } from './types';
 
-export type InvoiceQuery = { q?: string; status?: string; type?: string; min?: string; max?: string; age?: string; sort?: string };
+export type InvoiceQuery = { q?: string; status?: string; type?: string; min?: string; max?: string; age?: string; sort?: string; page?: string };
 
 export interface InvoiceRow extends Invoice {
   customer: Customer;

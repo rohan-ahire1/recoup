@@ -3,10 +3,12 @@ import { markInvoicePaidAction } from '@/app/actions';
 import { AutoSubmitForm } from '@/app/components/AutoSubmit';
 import { FilterBar } from '@/app/components/FilterBar';
 import { Icon } from '@/app/components/icons';
+import { Pager } from '@/app/components/Pager';
 import { SubmitButton } from '@/app/components/SubmitButton';
 import { buttonClass, Empty, FIELD, ListToolbar, PageTitle, Panel } from '@/app/components/ui';
 import { requireBusiness } from '@/lib/auth';
 import { formatShortDate, money, plural } from '@/lib/format';
+import { filterQuery, paginate } from '@/lib/paging';
 import { AGE_BUCKETS } from '@/lib/service';
 import { getNow } from '@/lib/settings';
 import { enterBusiness } from '@/lib/tenant';
@@ -42,7 +44,8 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
   enterBusiness(await requireBusiness());
   const q = await searchParams;
   const rows = invoiceRows(q, getNow());
-  const query = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString();
+  const page = paginate(rows, q.page);
+  const query = filterQuery(q);
   const total = rows.reduce((s, r) => s + r.amountCents, 0);
   const owed = rows.reduce((s, r) => s + r.owedCents, 0);
 
@@ -69,7 +72,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       />
 
       <AutoSubmitForm method="get">
-        <FilterBar active={Object.entries(q).filter(([k, v]) => v && k !== 'q' && k !== 'sort').length} search={
+        <FilterBar active={Object.entries(q).filter(([k, v]) => v && k !== 'q' && k !== 'sort' && k !== 'page').length} search={
           <label className="relative min-w-0 flex-1 md:max-w-72">
           <span className="sr-only">Search invoices</span>
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" />
@@ -123,7 +126,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
           {/* Phones and tablets: cards, so nothing scrolls sideways */}
           <Panel className="overflow-hidden lg:hidden">
             <ul className="divide-y divide-linen">
-              {rows.map((r) => (
+              {page.rows.map((r) => (
                 <li key={r.id} className="flex items-start gap-3 px-5 py-4">
                   <div className="min-w-0 flex-1">
                     <Link href={`/customers/${r.customerId}`} className="font-semibold hover:underline">{r.customer.name}</Link>
@@ -159,7 +162,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-linen">
-                  {rows.map((r) => (
+                  {page.rows.map((r) => (
                     <tr key={r.id} className="ease hover:bg-linen/40">
                       <td className="num px-6 py-3.5 text-sm text-muted">#{r.number}</td>
                       <td className="px-3 py-3.5">
@@ -185,6 +188,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
               </table>
             </div>
           </Panel>
+          <Pager page={page} path="/invoices" query={query} />
         </>
       )}
     </>
