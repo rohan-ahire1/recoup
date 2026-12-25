@@ -179,6 +179,11 @@ export function readyMessageForCase(caseId: number): Message | undefined {
   return r && plain<Message>(r);
 }
 
+/** Every draft that belongs to a case, oldest first. */
+export function listReadyMessages(): Message[] {
+  return all<Row>(`SELECT ${MESSAGE_COLS} FROM messages WHERE status = 'ready' AND case_id IS NOT NULL ORDER BY id`).map((r) => plain<Message>(r));
+}
+
 export function sentKeys(caseId: number): Set<string> {
   return new Set(
     all<{ k: string }>('SELECT action_key AS k FROM messages WHERE case_id = ? AND action_key IS NOT NULL', caseId).map((r) => r.k),

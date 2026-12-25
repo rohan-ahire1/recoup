@@ -17,12 +17,12 @@ import {
   getMessage,
   getOpenCase,
   getTemplateSet,
-  lastActivity,
   listCustomerInvoices,
   listCustomerMessages,
   listCustomers,
   listInstallments,
   listOpenCases,
+  listTemplateSets,
   logEvent,
   openInvoices,
   readyMessageForCase,
@@ -48,6 +48,7 @@ import {
   type TemplateKey,
 } from './sequence';
 import { getClockOffset, getNow, getSettings, setClockOffset, type Settings } from './settings';
+import { allCustomerFacts, customerFacts, type SummaryFacts } from './summary-facts';
 import { firstName, renderTemplate, templateVars } from './templates';
 import { currentTenant } from './tenant';
 import { DAY, daysOverdue, localDate, monthKey, nextSmsWindow } from './time';
@@ -285,18 +286,37 @@ export interface ToneChoice {
   auto: boolean;
 }
 
-export function toneFor(customer: Customer, record?: TrackRecord): ToneChoice {
+/** Where a tone choice reads the settings and template sets from. */
+interface ToneSource {
+  settings: Settings;
+  byId: (id: number) => TemplateSet | undefined;
+  builtin: (tone: string) => TemplateSet;
+}
+
+const currentTones = (): ToneSource => ({ settings: getSettings(), byId: getTemplateSet, builtin: builtinSet });
+
+/** Settings and template sets read once, for a pass over many customers. */
+function loadTones(): ToneSource {
+  const sets = listTemplateSets();
+  return {
+    settings: getSettings(),
+    byId: (id) => sets.find((s) => s.id === id),
+    builtin: (tone) => sets.find((s) => s.builtin && s.tone === tone)!,
+  };
+}
+
+export function toneFor(customer: Customer, record?: TrackRecord, tones = currentTones()): ToneChoice {
   if (customer.templateSetId) {
-    const set = getTemplateSet(customer.templateSetId);
+    const set = tones.byId(customer.templateSetId);
     if (set) return { set, auto: false };
   }
-  const { defaultTemplateSet } = getSettings();
+  const { defaultTemplateSet } = tones.settings;
   if (typeof defaultTemplateSet === 'number') {
-    const set = getTemplateSet(defaultTemplateSet);
+    const set = tones.byId(defaultTemplateSet);
     if (set) return { set, auto: false };
   }
   const rec = record ?? trackRecord(listCustomerInvoices(customer.id));
-  return { set: builtinSet(suggestedTone(rec.reliability)), auto: true };
+  return { set: tones.builtin(suggestedTone(rec.reliability)), auto: true };
 }
 
 // =================================================================== runner
@@ -480,20 +500,21 @@ export async function runDueActions(now = getNow()): Promise<RunResult> {
   return result;
 }
 
-export function nextFor(customer: Customer, c: Case | undefined, now = getNow()): NextAction | null {
+function nextFor(customer: Customer, facts: SummaryFacts, settings: Settings, now: number): NextAction | null {
+  const c = facts.openCase;
   if (!c) return null;
   return planActions({
     status: c.status,
     startedAt: c.startedAt,
     currentStep: c.currentStep,
     lastSentAt: c.lastSentAt,
-    pendingReady: Boolean(readyMessageForCase(c.id)),
+    pendingReady: Boolean(facts.ready),
     customer,
-    sentKeys: sentKeys(c.id),
-    installments: listInstallments(c.id),
+    sentKeys: facts.sentKeys,
+    installments: facts.installments,
     now,
-    timeZone: getSettings().timezone,
-    autoSms: autoSends('sms', getSettings()),
+    timeZone: settings.timezone,
+    autoSms: autoSends('sms', settings),
   }).next;
 }
 
@@ -914,23 +935,18 @@ export interface CustomerSummary {
   recoveredCents: number;
 }
 
-export function summarizeCustomer(customer: Customer, now = getNow()): CustomerSummary {
-  const invoices = listCustomerInvoices(customer.id);
-  const t = today(now);
+export function summarizeCustomer(customer: Customer, now = getNow(), facts = customerFacts(customer.id), tones = currentTones()): CustomerSummary {
+  const { invoices, openCase } = facts;
+  const { timezone } = tones.settings;
+  const t = localDate(now, timezone);
   const open = invoices.filter((i) => (i.status === 'open' || i.status === 'disputed') && owed(i) > 0);
   const overdue = open.filter((i) => i.dueDate < t);
   const record = trackRecord(invoices);
-  const openCase = getOpenCase(customer.id);
   let state: CustomerState;
   if (customer.doNotChase && open.length) state = 'not_chasing';
   else if (openCase) state = openCase.status;
   else if (open.length) state = overdue.length ? 'active' : 'not_due';
   else state = 'clear';
-
-  const lastReply = get<{ body: string }>(
-    "SELECT body FROM messages WHERE customer_id = ? AND direction = 'inbound' ORDER BY created_at DESC, id DESC LIMIT 1",
-    customer.id,
-  )?.body ?? null;
 
   return {
     customer,
@@ -939,21 +955,22 @@ export function summarizeCustomer(customer: Customer, now = getNow()): CustomerS
     owedCents: open.reduce((s, i) => s + owed(i), 0),
     overdueCents: overdue.reduce((s, i) => s + owed(i), 0),
     openCount: open.length,
-    oldestOverdueDays: overdue.length ? daysOverdue(overdue.reduce((a, b) => (a.dueDate < b.dueDate ? a : b)).dueDate, now, getSettings().timezone) : 0,
+    oldestOverdueDays: overdue.length ? daysOverdue(overdue.reduce((a, b) => (a.dueDate < b.dueDate ? a : b)).dueDate, now, timezone) : 0,
     record,
     summaryLine: summarize(record, firstName(customer)),
-    tone: toneFor(customer, record),
-    next: nextFor(customer, openCase, now),
-    ready: openCase ? readyMessageForCase(openCase.id) : undefined,
-    lastActivityAt: lastActivity(customer.id),
-    lastReply,
-    recoveredCents:
-      get<{ s: number | null }>('SELECT SUM(amount_cents) AS s FROM payments WHERE customer_id = ? AND case_id IS NOT NULL', customer.id)?.s ?? 0,
+    tone: toneFor(customer, record, tones),
+    next: nextFor(customer, facts, tones.settings, now),
+    ready: facts.ready,
+    lastActivityAt: facts.lastActivityAt,
+    lastReply: facts.lastReply,
+    recoveredCents: facts.recoveredCents,
   };
 }
 
 export function allCustomerSummaries(now = getNow()): CustomerSummary[] {
-  return listCustomers().map((c) => summarizeCustomer(c, now));
+  const factsFor = allCustomerFacts();
+  const tones = loadTones();
+  return listCustomers().map((c) => summarizeCustomer(c, now, factsFor(c.id), tones));
 }
 
 export const AGE_BUCKETS = [
@@ -1022,9 +1039,8 @@ export function overview(now = getNow()) {
   };
 }
 
-/** Recovery by tone, customer type and reliability, for Reports. */
-export function breakdowns(now = getNow()) {
-  const summaries = allCustomerSummaries(now);
+/** Recovery by tone, customer type and reliability, for Reports. Pass the summaries if the page has them already. */
+export function breakdowns(now = getNow(), summaries = allCustomerSummaries(now)) {
   const cases = all<{ id: number; customerId: number; status: string; startedAt: number; resolvedAt: number | null }>(
     'SELECT id, customer_id AS customerId, status, started_at AS startedAt, resolved_at AS resolvedAt FROM cases',
   );
