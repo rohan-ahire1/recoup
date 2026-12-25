@@ -8,6 +8,7 @@ import {
   syncQuickBooksAction,
   toggleDemoBarAction,
 } from '@/app/actions';
+import { KeepForm, SaveProblem } from '@/app/components/KeepForm';
 import { SubmitButton } from '@/app/components/SubmitButton';
 import { buttonClass, Chip, FIELD, PageTitle, Panel, PremiumBadge } from '@/app/components/ui';
 import { aiEnabled, aiUsage } from '@/lib/ai';
@@ -106,7 +107,7 @@ export default async function SettingsPage({
   return (
     <div className="mx-auto max-w-3xl">
       <PageTitle title="Settings" />
-      <form action={saveSettingsAction} className="flex flex-col gap-6">
+      <KeepForm action={saveSettingsAction} className="flex flex-col gap-6">
         <Panel className="grid gap-4 p-6 text-sm font-semibold sm:grid-cols-2 sm:p-7">
           <h2 className="display text-section font-bold sm:col-span-2">Your business</h2>
           <label>
@@ -186,9 +187,9 @@ export default async function SettingsPage({
 
         <div className="flex items-center gap-3">
           <SubmitButton variant="primary" pendingLabel="Saving…">Save settings</SubmitButton>
-          {saved && <span className="text-sm font-semibold text-teal">Saved</span>}
+          <SaveProblem>{saved && <span className="text-sm font-semibold text-teal">Saved</span>}</SaveProblem>
         </div>
-      </form>
+      </KeepForm>
 
       {canAuto && (
         <Panel id="email" className="mt-8 flex scroll-mt-24 flex-col gap-4 p-6 text-sm sm:p-7">

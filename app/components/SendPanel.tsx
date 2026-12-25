@@ -5,6 +5,7 @@ import { markSentAction, personalizeAction, saveDraftAction, sendNowAction, skip
 import { copyText, gmailLink, mailtoLink, outlookLink, smsLink } from '@/lib/compose';
 import { CopyButton } from './CopyButton';
 import { Icon } from './icons';
+import { KeepForm, SaveProblem } from './KeepForm';
 import { SubmitButton } from './SubmitButton';
 import { buttonClass, FIELD, PremiumTeaser } from './ui';
 
@@ -43,11 +44,9 @@ export function SendPanel({
   return (
     <div className="flex flex-col gap-4">
       {editing ? (
-        <form
-          action={async (fd) => {
-            await saveDraftAction(fd);
-            setEditing(false);
-          }}
+        <KeepForm
+          action={saveDraftAction}
+          onSaved={() => setEditing(false)}
           className="flex flex-col gap-2 rounded-block bg-linen/60 p-4"
         >
           <input type="hidden" name="id" value={draft.id} />
@@ -71,6 +70,7 @@ export function SendPanel({
               className={`mt-1 py-2 text-[15px] leading-relaxed ${FIELD}`}
             />
           </label>
+          <SaveProblem />
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setEditing(false)} className={buttonClass('ghost', 'sm')}>
               Cancel
@@ -79,7 +79,7 @@ export function SendPanel({
               Save changes
             </SubmitButton>
           </div>
-        </form>
+        </KeepForm>
       ) : (
         <div className="rounded-block bg-linen/60 p-4">
           <div className="flex items-start justify-between gap-3">

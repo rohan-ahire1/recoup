@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { updateCustomerAction } from '@/app/actions';
 import { Icon } from '@/app/components/icons';
+import { KeepForm, SaveProblem } from '@/app/components/KeepForm';
 import { SubmitButton } from '@/app/components/SubmitButton';
 import { Avatar, FIELD, Panel } from '@/app/components/ui';
 import { requireBusiness } from '@/lib/auth';
@@ -29,7 +30,7 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
           <Avatar name={customer.name} type={customer.type} size={52} />
           <h1 className="display text-title font-bold">Edit details</h1>
         </div>
-        <form action={updateCustomerAction} className="grid gap-4 text-sm font-semibold sm:grid-cols-2">
+        <KeepForm action={updateCustomerAction} className="grid gap-4 text-sm font-semibold sm:grid-cols-2">
           <input type="hidden" name="customerId" value={customer.id} />
           <label className="sm:col-span-2">Name<input name="name" defaultValue={customer.name} required className={field} /></label>
           <fieldset className="sm:col-span-2">
@@ -65,11 +66,12 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
             Notes <span className="font-normal text-faint">· only you see these</span>
             <textarea name="notes" defaultValue={customer.notes ?? ''} rows={3} className={`${field} h-auto py-2`} />
           </label>
+          <div className="empty:hidden sm:col-span-2"><SaveProblem /></div>
           <div className="flex gap-2 sm:col-span-2">
             <SubmitButton variant="primary" pendingLabel="Saving…">Save details</SubmitButton>
             <Link href={`/customers/${customer.id}`} className="ease inline-flex h-11 items-center rounded-control px-4 text-muted hover:bg-linen hover:text-ink">Cancel</Link>
           </div>
-        </form>
+        </KeepForm>
       </Panel>
     </div>
   );
