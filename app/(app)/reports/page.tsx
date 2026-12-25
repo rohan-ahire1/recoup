@@ -16,8 +16,9 @@ export default async function ReportsPage() {
   enterBusiness(await requireBusiness());
   const now = getNow();
   const o = overview(now);
-  const b = breakdowns(now);
-  const top = allCustomerSummaries(now)
+  const summaries = allCustomerSummaries(now);
+  const b = breakdowns(now, summaries);
+  const top = summaries
     .filter((s) => s.owedCents > 0)
     .sort((a, z) => z.owedCents - a.owedCents)
     .slice(0, 6);

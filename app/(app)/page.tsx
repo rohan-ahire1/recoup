@@ -53,8 +53,8 @@ export default async function Today() {
   const now = getNow();
   const { timezone, senderName } = getSettings();
   const o = overview(now);
-  const b = breakdowns(now);
   const summaries = allCustomerSummaries(now);
+  const b = breakdowns(now, summaries);
   const byId = new Map(summaries.map((s) => [s.customer.id, s]));
   const ready = listMessagesByStatus(['ready']);
   const hold = providerStatus().email !== 'mock' ? sendingBlocked(business.id) : null;
