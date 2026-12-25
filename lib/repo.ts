@@ -179,15 +179,15 @@ export function readyMessageForCase(caseId: number): Message | undefined {
   return r && plain<Message>(r);
 }
 
-/** Cases with a draft waiting to be sent. For a pass over every case, where asking case by case rereads all the drafts each time. */
-export function casesWithDraft(): Set<number> {
-  return new Set(all<{ id: number }>("SELECT DISTINCT case_id AS id FROM messages WHERE status = 'ready' AND case_id IS NOT NULL").map((r) => r.id));
-}
-
 export function sentKeys(caseId: number): Set<string> {
   return new Set(
     all<{ k: string }>('SELECT action_key AS k FROM messages WHERE case_id = ? AND action_key IS NOT NULL', caseId).map((r) => r.k),
   );
+}
+
+/** Cases with a draft waiting to be sent. For a pass over every case, where asking case by case rereads all the drafts each time. */
+export function casesWithDraft(): Set<number> {
+  return new Set(all<{ id: number }>("SELECT DISTINCT case_id AS id FROM messages WHERE status = 'ready' AND case_id IS NOT NULL").map((r) => r.id));
 }
 
 export function updateMessage(id: number, fields: Record<string, string | number | null>) {
