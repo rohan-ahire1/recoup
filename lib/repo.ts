@@ -185,6 +185,11 @@ export function sentKeys(caseId: number): Set<string> {
   );
 }
 
+/** Cases with a draft waiting to be sent. For a pass over every case, where asking case by case rereads all the drafts each time. */
+export function casesWithDraft(): Set<number> {
+  return new Set(all<{ id: number }>("SELECT DISTINCT case_id AS id FROM messages WHERE status = 'ready' AND case_id IS NOT NULL").map((r) => r.id));
+}
+
 export function updateMessage(id: number, fields: Record<string, string | number | null>) {
   const cols = Object.keys(fields);
   run(`UPDATE messages SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...cols.map((c) => fields[c]), id);
