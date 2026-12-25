@@ -16,6 +16,9 @@ interface Preview {
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const money = (cents: number) => usd.format(cents / 100);
 
+/** Rows added to the table at a time: thousands at once freeze the page. */
+const STEP = 200;
+
 /** Sends the file squeezed where the browser can, since a big spreadsheet takes a while on a slow connection. */
 async function upload(csv: string, dryRun: boolean): Promise<Response> {
   const headers: Record<string, string> = { 'Content-Type': 'text/csv' };
@@ -37,6 +40,7 @@ export function ImportForm() {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(STEP);
 
   async function load(text: string, name: string) {
     setError('');
@@ -133,7 +137,7 @@ export function ImportForm() {
   }
 
   const { summary } = preview;
-  const rows = showAll ? preview.rows : preview.rows.filter((r) => !r.invoice || r.warnings.length || r.duplicate || !r.invoice.paid).slice(0, 40);
+  const rows = showAll ? preview.rows.slice(0, limit) : preview.rows.filter((r) => !r.invoice || r.warnings.length || r.duplicate || !r.invoice.paid).slice(0, 40);
   return (
     <div className="flex flex-col gap-5">
       {preview.missingColumns.length > 0 ? (
@@ -177,7 +181,14 @@ export function ImportForm() {
         <div className="overflow-hidden rounded-panel bg-paper ring-1 ring-edge ring-inset">
           <div className="flex items-center justify-between px-6 pt-5 pb-2">
             <h2 className="font-semibold">{showAll ? 'Every row' : 'Open invoices and anything to check'}</h2>
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="text-sm font-semibold text-teal hover:underline">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAll(!showAll);
+                setLimit(STEP);
+              }}
+              className="text-sm font-semibold text-teal hover:underline"
+            >
               {showAll ? 'Show fewer' : `Show all ${preview.rows.length} rows`}
             </button>
           </div>
@@ -225,6 +236,14 @@ export function ImportForm() {
               </tbody>
             </table>
           </div>
+          {showAll && limit < preview.rows.length && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-linen px-6 py-4">
+              <p className="num text-sm text-muted">Showing {limit} of {preview.rows.length} rows</p>
+              <button type="button" onClick={() => setLimit(limit + STEP)} className={buttonClass('quiet', 'sm')}>
+                Show {Math.min(STEP, preview.rows.length - limit)} more
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
